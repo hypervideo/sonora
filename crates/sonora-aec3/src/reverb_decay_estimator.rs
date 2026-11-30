@@ -206,6 +206,7 @@ impl EarlyReverbLengthEstimator {
             .fold(f32::INFINITY, f32::min);
 
         let mut early_reverb_size_minus_1 = 0;
+        #[allow(clippy::needless_range_loop, reason = "DSP index arithmetic")]
         for k in 0..NUM_SECTIONS_TO_ANALYZE {
             if (self.numerators_smooth[k] > numerator_11)
                 || (self.numerators_smooth[k] < numerator_08

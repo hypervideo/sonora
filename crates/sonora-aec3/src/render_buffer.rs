@@ -195,6 +195,7 @@ mod tests {
         let block_buffer = BlockBuffer::new(size, 1, num_channels);
         let fft_buffer = FftBuffer::new(size, num_channels);
 
+        #[allow(clippy::needless_range_loop, reason = "test buffer fill")]
         for slot in 0..3 {
             for k in 0..FFT_LENGTH_BY_2_PLUS_1 {
                 spectrum_buffer.buffer[slot][0][k] = (slot + 1) as f32;

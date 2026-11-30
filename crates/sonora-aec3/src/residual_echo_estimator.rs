@@ -101,6 +101,7 @@ fn echo_generating_power(
         let mut k = idx_start;
         while k != idx_stop {
             let mut render_power = [0.0f32; FFT_LENGTH_BY_2_PLUS_1];
+            #[allow(clippy::needless_range_loop, reason = "DSP index arithmetic")]
             for ch in 0..num_render_channels {
                 let channel_power = &spectrum_buffer.buffer[k][ch];
                 for (rp_j, &cp_j) in render_power.iter_mut().zip(channel_power.iter()) {

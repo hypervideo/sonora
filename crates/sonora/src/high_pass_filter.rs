@@ -95,11 +95,13 @@ impl HighPassFilter {
     pub(crate) fn process(&mut self, audio: &mut AudioBuffer, use_split_band_data: bool) {
         debug_assert_eq!(self.filters.len(), audio.num_channels());
         if use_split_band_data {
+            #[allow(clippy::needless_range_loop, reason = "DSP index arithmetic")]
             for k in 0..audio.num_channels() {
                 let data = audio.split_band_mut(k, 0);
                 self.filters[k].process_in_place(data);
             }
         } else {
+            #[allow(clippy::needless_range_loop, reason = "DSP index arithmetic")]
             for k in 0..audio.num_channels() {
                 let data = audio.channel_mut(k);
                 self.filters[k].process_in_place(data);

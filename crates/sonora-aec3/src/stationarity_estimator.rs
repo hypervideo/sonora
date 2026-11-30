@@ -205,6 +205,7 @@ impl StationarityEstimator {
         let num_render_channels = spectrum_buffer.buffer[0].len();
         let one_by_num_channels = 1.0 / num_render_channels as f32;
         for &idx in indexes {
+            #[allow(clippy::needless_range_loop, reason = "DSP index arithmetic")]
             for ch in 0..num_render_channels {
                 acum_power += spectrum_buffer.buffer[idx][ch][band] * one_by_num_channels;
             }
