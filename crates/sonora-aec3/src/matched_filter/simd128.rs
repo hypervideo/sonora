@@ -48,6 +48,7 @@ pub(super) unsafe fn matched_filter_core(
         let h_size = h.len() as i32;
         let x_size = x.len() as i32;
         debug_assert_eq!(0, h_size % 4);
+        debug_assert!(h.len() <= x.len());
 
         for &y_i in y {
             debug_assert!((x_start_index as i32) < x_size);
@@ -152,6 +153,8 @@ pub(super) unsafe fn matched_filter_core_accumulated_error(
         let h_size = h.len() as i32;
         let x_size = x.len() as i32;
         debug_assert_eq!(0, h_size % 4);
+        debug_assert!(h.len() <= x.len());
+        debug_assert!(accumulated_error.len() >= h.len() / 4);
 
         accumulated_error.iter_mut().for_each(|v| *v = 0.0);
 

@@ -260,10 +260,14 @@ pub(crate) fn matched_filter_core_dispatch(
         #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
         SimdBackend::Simd128 => {
             if compute_accumulated_error {
-                // SAFETY: SIMD128 is enabled at compile time. Like the NEON
-                // arm, this relies on `MatchedFilter` keeping its filters a
-                // multiple of 4 long and the start index below the render
-                // buffer's length.
+                // SAFETY: SIMD128 is enabled at compile time. The kernel's
+                // pointers stay in bounds because `h.len() <= x.len()`,
+                // `x_start_index < x.len()` and `accumulated_error.len() >=
+                // h.len() / 4`. `MatchedFilter` keeps each filter shorter than
+                // the downsampled render buffer, reduces the start index
+                // modulo that buffer's length, and sizes `accumulated_error`
+                // to `filter_size / 4` when `detect_pre_echo` is set, the only
+                // case that computes the accumulated error.
                 unsafe {
                     simd128::matched_filter_core_accumulated_error(
                         x_start_index,
@@ -279,7 +283,7 @@ pub(crate) fn matched_filter_core_dispatch(
                     );
                 }
             } else {
-                // SAFETY: as above.
+                // SAFETY: as above, without `accumulated_error`.
                 unsafe {
                     simd128::matched_filter_core(
                         x_start_index,
