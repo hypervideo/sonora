@@ -9,8 +9,11 @@
 //!
 //! Unlike the NEON and SSE2 kernels, these are safe functions. The SIMD128
 //! intrinsics are safe to call where the target feature is enabled, and each
-//! load and store covers one `[f32; 4]` chunk of a slice, so no length
-//! precondition is left to the caller.
+//! load and store covers one `[f32; 4]` chunk of a slice, so no safety
+//! precondition is left to the caller. The rule of the [`SimdBackend`]
+//! methods that their slices have the same length still applies.
+//!
+//! [`SimdBackend`]: crate::SimdBackend
 
 use std::arch::wasm32::*;
 
