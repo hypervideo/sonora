@@ -511,8 +511,6 @@ impl EchoRemover {
 
 #[cfg(test)]
 mod tests {
-    use std::panic::{AssertUnwindSafe, catch_unwind};
-
     use super::*;
     use crate::block::Block;
     use crate::block_buffer::BlockBuffer;
@@ -580,8 +578,14 @@ mod tests {
     /// The C API catches panics and keeps using the instance, so a panic
     /// inside `process_capture` must not leave the remover in a state where
     /// every later call panics too.
+    ///
+    /// Only where panics unwind: with `panic = "abort"`, as on wasm32, the
+    /// first panic ends the test process.
     #[test]
+    #[cfg(panic = "unwind")]
     fn process_capture_works_after_a_panic() {
+        use std::panic::{AssertUnwindSafe, catch_unwind};
+
         let config = EchoCanceller3Config::default();
         let rate = 16000;
         let num_bands = num_bands_for_rate(rate);

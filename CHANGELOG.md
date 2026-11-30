@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- WebAssembly SIMD128: on wasm32 built with `-C target-feature=+simd128`, the `sonora-simd` kernels and AEC3's matched filter run SIMD128 code instead of scalar code. Echo cancellation at 48kHz in double talk is 2.3x faster in Safari on an iPhone 15 Pro and 2.6x faster in Chrome. Each kernel computes what its NEON counterpart computes, without fused multiply-add (relaxed SIMD is not used), so output on such builds differs from 0.3.0's by rounding, as NEON's differs from scalar. wasm32 without `simd128` is unchanged. New: `SimdBackend::Simd128`.
+
 ## 0.3.0
 
 The port now tracks M145 plus 15 later upstream WebRTC changes, up to M156. `cpp/NEWS` lists them. Three of them (multi-channel defaults, shared comfort noise, joint coarse/refined filter choice) were already in 0.2.0.

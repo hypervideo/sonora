@@ -8,8 +8,11 @@
 SIMD abstraction layer for the [Sonora] audio processing library.
 
 Provides accelerated vector operations for audio processing hot paths.
-Supports SSE2 and AVX2 (x86_64), NEON (AArch64), with a scalar fallback
-for all other architectures. SSE2 and AVX2 are detected at runtime via [cpufeatures].
+Supports SSE2 and AVX2 (x86_64), NEON (AArch64) and SIMD128 (wasm32), with
+a scalar fallback for all other architectures. SSE2 and AVX2 are detected at
+runtime via [cpufeatures]. SIMD128 is used when the module is built with the
+`simd128` target feature (`-C target-feature=+simd128`), since WebAssembly has
+no runtime feature detection.
 
 Part of the [Sonora] audio processing library.
 

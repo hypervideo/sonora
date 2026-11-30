@@ -21,7 +21,7 @@ Ported from the [WebRTC Native Code][webrtc-src] (M145) audio processing module,
 | [`sonora-agc2`] | Automatic Gain Control with RNN VAD | [![crates.io](https://img.shields.io/crates/v/sonora-agc2.svg)](https://crates.io/crates/sonora-agc2) | [![docs.rs](https://docs.rs/sonora-agc2/badge.svg)](https://docs.rs/sonora-agc2) |
 | [`sonora-ns`] | Noise Suppression | [![crates.io](https://img.shields.io/crates/v/sonora-ns.svg)](https://crates.io/crates/sonora-ns) | [![docs.rs](https://docs.rs/sonora-ns/badge.svg)](https://docs.rs/sonora-ns) |
 | [`sonora-common-audio`] | Audio DSP primitives (resamplers, filters) | [![crates.io](https://img.shields.io/crates/v/sonora-common-audio.svg)](https://crates.io/crates/sonora-common-audio) | [![docs.rs](https://docs.rs/sonora-common-audio/badge.svg)](https://docs.rs/sonora-common-audio) |
-| [`sonora-simd`] | SIMD operations (SSE2, AVX2, NEON) | [![crates.io](https://img.shields.io/crates/v/sonora-simd.svg)](https://crates.io/crates/sonora-simd) | [![docs.rs](https://docs.rs/sonora-simd/badge.svg)](https://docs.rs/sonora-simd) |
+| [`sonora-simd`] | SIMD operations (SSE2, AVX2, NEON, SIMD128) | [![crates.io](https://img.shields.io/crates/v/sonora-simd.svg)](https://crates.io/crates/sonora-simd) | [![docs.rs](https://docs.rs/sonora-simd/badge.svg)](https://docs.rs/sonora-simd) |
 | [`sonora-fft`] | FFT implementations (Ooura, PFFFT) | [![crates.io](https://img.shields.io/crates/v/sonora-fft.svg)](https://crates.io/crates/sonora-fft) | [![docs.rs](https://docs.rs/sonora-fft/badge.svg)](https://docs.rs/sonora-fft) |
 
 ## Features
@@ -65,8 +65,9 @@ The `karaoke` and `recording` examples require the `examples` feature which pull
 | Windows | x86_64 | SSE2, AVX2 | Build, test |
 | Android | aarch64, armv7, x86_64, i686 | NEON / SSE2 | Build, test (via [cross]) |
 | iOS | aarch64 | NEON | Build, test (via simulator) |
+| WebAssembly | wasm32 | SIMD128 (with `+simd128`) | Build, test with `+simd128` (via [wasmtime]), clippy |
 
-Runtime feature detection is used for AVX2 on x86_64. SSE2 is assumed available on all x86_64 targets. NEON is used on AArch64. A scalar fallback is provided for all other architectures.
+Runtime feature detection is used for AVX2 on x86_64. SSE2 is assumed available on all x86_64 targets. NEON is used on AArch64. SIMD128 is used on wasm32 when built with `-C target-feature=+simd128`. A scalar fallback is provided for all other architectures.
 
 ### C++ Integration
 
@@ -160,4 +161,5 @@ All crates in this repository are licensed under [BSD-3-Clause](LICENSE).
 [webrtc-src]: https://webrtc.googlesource.com/src/
 [pulseaudio-wap]: https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing/
 [cross]: https://github.com/cross-rs/cross
+[wasmtime]: https://wasmtime.dev
 [tonarino/webrtc-audio-processing]: https://github.com/tonarino/webrtc-audio-processing

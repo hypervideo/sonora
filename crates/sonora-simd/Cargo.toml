@@ -2,7 +2,7 @@
 name = "sonora-simd"
 version = "0.3.0"
 description = "SIMD abstraction layer for WebRTC Audio Processing"
-keywords = ["simd", "sse2", "avx2", "neon"]
+keywords = ["simd", "sse2", "avx2", "neon", "wasm"]
 categories = ["hardware-support"]
 readme = "README.md"
 edition.workspace = true
