@@ -342,6 +342,7 @@ cpufeatures::new!(has_sse2, "sse2");
 /// and/or AVX2+FMA depending on what the CPU reports. On aarch64, includes
 /// NEON. Useful for testing every backend, not just the fastest one.
 pub fn available_backends() -> Vec<SimdBackend> {
+    #[allow(unused_mut, reason = "architectures without SIMD add no backend")]
     let mut backends = vec![SimdBackend::Scalar];
 
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]

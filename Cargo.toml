@@ -35,7 +35,9 @@ derive_more = { version = "2", features = ["debug"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 bytemuck = { version = "1", features = ["derive"] }
-proptest = "1.11"
+# Only `std`: the default `fork` and `timeout` features pull in `wait-timeout`,
+# which doesn't build for wasm32, and no test uses them or `bit-set`.
+proptest = { version = "1.11", default-features = false, features = ["std"] }
 test-strategy = "0.4"
 criterion = { version = "0.8", features = ["html_reports"] }
 anyhow = "1"

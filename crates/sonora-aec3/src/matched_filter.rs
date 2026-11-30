@@ -146,6 +146,10 @@ pub(crate) fn matched_filter_core_dispatch(
     error_sum: &mut f32,
     compute_accumulated_error: bool,
     accumulated_error: &mut [f32],
+    #[allow(
+        unused_variables,
+        reason = "only the SIMD kernels use it, and architectures without SIMD have none"
+    )]
     scratch_memory: &mut [f32],
 ) {
     match backend {
