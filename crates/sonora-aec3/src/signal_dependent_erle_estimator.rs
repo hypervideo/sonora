@@ -364,6 +364,7 @@ impl SignalDependentErleEstimator {
                 let block_limit = self.section_boundaries_blocks[section + 1].min(ffr_ch.len());
                 let ffr_slice = &ffr_ch[self.section_boundaries_blocks[section]..block_limit];
                 for ffr_block in ffr_slice {
+                    #[allow(clippy::needless_range_loop, reason = "DSP index arithmetic")]
                     for render_ch in 0..spectrum_buffer.buffer[idx_render].len() {
                         for (x2_k, &sb_k) in x2_section
                             .iter_mut()
@@ -472,6 +473,7 @@ mod tests {
         let mut spectrum_buffer = SpectrumBuffer::new(buf_size, num_render_channels);
         let fft_buffer = FftBuffer::new(buf_size, num_render_channels);
 
+        #[allow(clippy::needless_range_loop, reason = "test buffer fill")]
         for slot in 0..buf_size {
             for ch in 0..num_render_channels {
                 for k in 0..FFT_LENGTH_BY_2_PLUS_1 {

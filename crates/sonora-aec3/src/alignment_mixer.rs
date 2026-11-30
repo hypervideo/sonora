@@ -161,6 +161,7 @@ impl AlignmentMixer {
         // Normalize energies to allow smoothing-based computation.
         if self.block_counter == num_blocks_before_energy_smoothing {
             let scale = 1.0 / num_blocks_before_energy_smoothing as f32;
+            #[allow(clippy::needless_range_loop, reason = "DSP index arithmetic")]
             for ch in 0..num_ch_to_analyze {
                 self.cumulative_energies[ch] *= scale;
             }

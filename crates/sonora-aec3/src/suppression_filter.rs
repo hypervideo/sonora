@@ -258,6 +258,7 @@ impl SuppressionFilter {
             }
 
             // Delay upper bands to match the delay of the filter bank.
+            #[allow(clippy::needless_range_loop, reason = "DSP index arithmetic")]
             for b in 1..e.num_bands() {
                 let e_band = e.view_mut(b, ch);
                 for (e_sample, old_sample) in e_band[..FFT_LENGTH_BY_2]
