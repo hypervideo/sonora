@@ -582,6 +582,35 @@ mod tests {
         }
     }
 
+    /// Every backend's `convolve_sinc` matches the scalar one, which
+    /// interpolates in `f64`.
+    ///
+    /// The sinc resampler's kernels are 32 taps long. Here `dot(input, k1)` is
+    /// about 4.65 and `dot(input, k2)` about 2.69, so a backend that swapped
+    /// the two weights of the factor 0.25 would be off by about 1, far above
+    /// the relative tolerance of 1e-5.
+    #[test]
+    fn test_convolve_sinc_matches_scalar() {
+        let scalar = SimdBackend::Scalar;
+        let input: Vec<f32> = (0..32).map(|i| (i as f32) * 0.01).collect();
+        let k1: Vec<f32> = (0..32).map(|i| 1.0 - (i as f32) * 0.003).collect();
+        let k2: Vec<f32> = (0..32).map(|i| 0.5 + (i as f32) * 0.002).collect();
+        let factor = 0.25;
+
+        let expected = scalar.convolve_sinc(&input, &k1, &k2, factor);
+        for &backend in &available_backends() {
+            if backend == SimdBackend::Scalar {
+                continue;
+            }
+            let actual = backend.convolve_sinc(&input, &k1, &k2, factor);
+            assert!(
+                (expected - actual).abs() <= 1e-5 * expected.abs(),
+                "[{}] scalar={expected}, simd={actual}",
+                backend.name()
+            );
+        }
+    }
+
     #[test]
     fn test_multiply_accumulate_matches_scalar() {
         let scalar = SimdBackend::Scalar;
