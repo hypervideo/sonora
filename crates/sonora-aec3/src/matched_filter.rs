@@ -14,6 +14,8 @@ use sonora_simd::SimdBackend;
 mod avx2;
 #[cfg(target_arch = "aarch64")]
 mod neon;
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+mod simd128;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 mod sse2;
 
@@ -243,6 +245,43 @@ pub(crate) fn matched_filter_core_dispatch(
                 // SAFETY: NEON is always available on aarch64.
                 unsafe {
                     neon::matched_filter_core(
+                        x_start_index,
+                        x2_sum_threshold,
+                        smoothing,
+                        x,
+                        y,
+                        h,
+                        filters_updated,
+                        error_sum,
+                    );
+                }
+            }
+        }
+        #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+        SimdBackend::Simd128 => {
+            if compute_accumulated_error {
+                // SAFETY: SIMD128 is enabled at compile time. Like the NEON
+                // arm, this relies on `MatchedFilter` keeping its filters a
+                // multiple of 4 long and the start index below the render
+                // buffer's length.
+                unsafe {
+                    simd128::matched_filter_core_accumulated_error(
+                        x_start_index,
+                        x2_sum_threshold,
+                        smoothing,
+                        x,
+                        y,
+                        h,
+                        filters_updated,
+                        error_sum,
+                        accumulated_error,
+                        scratch_memory,
+                    );
+                }
+            } else {
+                // SAFETY: as above.
+                unsafe {
+                    simd128::matched_filter_core(
                         x_start_index,
                         x2_sum_threshold,
                         smoothing,
@@ -820,7 +859,8 @@ mod tests {
 
     /// Verifies that SIMD matched_filter_core_dispatch produces the same
     /// results as the scalar path for various filter sizes and start indices.
-    /// Tests all available backends (SSE2 and AVX2 on x86_64).
+    /// Tests all available backends (SSE2 and AVX2 on x86_64, NEON on aarch64,
+    /// SIMD128 on wasm32).
     #[test]
     fn matched_filter_core_simd_matches_scalar() {
         let backends = sonora_simd::available_backends();
