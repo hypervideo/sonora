@@ -11,7 +11,14 @@ mod sse2;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 mod avx2;
 
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+mod simd128;
+
 /// Available SIMD backends, selected at runtime based on CPU features.
+///
+/// On wasm32 the selection happens at compile time, because WebAssembly has
+/// no runtime feature detection. `Simd128` exists only on wasm32 built with
+/// the `simd128` target feature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SimdBackend {
     /// Scalar fallback — works on all platforms.
@@ -25,6 +32,10 @@ pub enum SimdBackend {
     /// ARM aarch64 NEON (128-bit, 4 floats at a time).
     #[cfg(target_arch = "aarch64")]
     Neon,
+    /// WebAssembly SIMD128 (128-bit, 4 floats at a time), without relaxed
+    /// SIMD.
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    Simd128,
 }
 
 impl SimdBackend {
@@ -38,6 +49,8 @@ impl SimdBackend {
             Self::Avx2 => "avx2+fma",
             #[cfg(target_arch = "aarch64")]
             Self::Neon => "neon",
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => "simd128",
         }
     }
 
@@ -57,6 +70,8 @@ impl SimdBackend {
             #[cfg(target_arch = "aarch64")]
             // SAFETY: NEON is always available on aarch64.
             Self::Neon => unsafe { neon::dot_product(a, b) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::dot_product(a, b),
         }
     }
 
@@ -78,6 +93,8 @@ impl SimdBackend {
             #[cfg(target_arch = "aarch64")]
             // SAFETY: NEON is always available on aarch64.
             Self::Neon => unsafe { neon::dual_dot_product(input, k1, k2) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::dual_dot_product(input, k1, k2),
         }
     }
 
@@ -116,6 +133,8 @@ impl SimdBackend {
             Self::Neon => unsafe {
                 neon::convolve_sinc(input, k1, k2, kernel_interpolation_factor)
             },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::convolve_sinc(input, k1, k2, kernel_interpolation_factor),
         }
     }
 
@@ -136,6 +155,8 @@ impl SimdBackend {
             #[cfg(target_arch = "aarch64")]
             // SAFETY: NEON is always available on aarch64.
             Self::Neon => unsafe { neon::multiply_accumulate(acc, a, b) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::multiply_accumulate(acc, a, b),
         }
     }
 
@@ -152,6 +173,8 @@ impl SimdBackend {
             #[cfg(target_arch = "aarch64")]
             // SAFETY: NEON is always available on aarch64.
             Self::Neon => unsafe { neon::sum(x) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::sum(x),
         }
     }
 
@@ -165,6 +188,8 @@ impl SimdBackend {
             Self::Avx2 => unsafe { avx2::elementwise_sqrt(x) },
             #[cfg(target_arch = "aarch64")]
             Self::Neon => unsafe { neon::elementwise_sqrt(x) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::elementwise_sqrt(x),
         }
     }
 
@@ -182,6 +207,8 @@ impl SimdBackend {
             Self::Avx2 => unsafe { avx2::elementwise_multiply(x, y, z) },
             #[cfg(target_arch = "aarch64")]
             Self::Neon => unsafe { neon::elementwise_multiply(x, y, z) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::elementwise_multiply(x, y, z),
         }
     }
 
@@ -198,6 +225,8 @@ impl SimdBackend {
             Self::Avx2 => unsafe { avx2::elementwise_accumulate(x, z) },
             #[cfg(target_arch = "aarch64")]
             Self::Neon => unsafe { neon::elementwise_accumulate(x, z) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::elementwise_accumulate(x, z),
         }
     }
 
@@ -215,6 +244,8 @@ impl SimdBackend {
             Self::Avx2 => unsafe { avx2::power_spectrum(re, im, out) },
             #[cfg(target_arch = "aarch64")]
             Self::Neon => unsafe { neon::power_spectrum(re, im, out) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::power_spectrum(re, im, out),
         }
     }
 
@@ -232,6 +263,8 @@ impl SimdBackend {
             Self::Avx2 => unsafe { avx2::elementwise_min(a, b, out) },
             #[cfg(target_arch = "aarch64")]
             Self::Neon => unsafe { neon::elementwise_min(a, b, out) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::elementwise_min(a, b, out),
         }
     }
 
@@ -249,6 +282,8 @@ impl SimdBackend {
             Self::Avx2 => unsafe { avx2::elementwise_max(a, b, out) },
             #[cfg(target_arch = "aarch64")]
             Self::Neon => unsafe { neon::elementwise_max(a, b, out) },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::elementwise_max(a, b, out),
         }
     }
 
@@ -287,6 +322,10 @@ impl SimdBackend {
             Self::Neon => unsafe {
                 neon::complex_multiply_accumulate(x_re, x_im, h_re, h_im, acc_re, acc_im);
             },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => {
+                simd128::complex_multiply_accumulate(x_re, x_im, h_re, h_im, acc_re, acc_im)
+            }
         }
     }
     /// Standard complex multiply-accumulate:
@@ -326,6 +365,10 @@ impl SimdBackend {
             Self::Neon => unsafe {
                 neon::complex_multiply_accumulate_standard(x_re, x_im, h_re, h_im, acc_re, acc_im);
             },
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            Self::Simd128 => simd128::complex_multiply_accumulate_standard(
+                x_re, x_im, h_re, h_im, acc_re, acc_im,
+            ),
         }
     }
 }
@@ -340,8 +383,10 @@ cpufeatures::new!(has_sse2, "sse2");
 ///
 /// Always includes [`SimdBackend::Scalar`]. On x86/x86_64, includes SSE2
 /// and/or AVX2+FMA depending on what the CPU reports. On aarch64, includes
-/// NEON. Useful for testing every backend, not just the fastest one.
+/// NEON. On wasm32 built with `simd128`, includes SIMD128. Useful for testing
+/// every backend, not just the fastest one.
 pub fn available_backends() -> Vec<SimdBackend> {
+    #[allow(unused_mut, reason = "architectures without SIMD add no backend")]
     let mut backends = vec![SimdBackend::Scalar];
 
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
@@ -357,14 +402,19 @@ pub fn available_backends() -> Vec<SimdBackend> {
     #[cfg(target_arch = "aarch64")]
     backends.push(SimdBackend::Neon);
 
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    backends.push(SimdBackend::Simd128);
+
     backends
 }
 
 /// Detect the best available SIMD backend for the current CPU.
 ///
 /// Uses runtime feature detection on x86/x86_64 (cached atomically after
-/// first call via `cpufeatures`). On aarch64, NEON is always available.
-/// Falls back to scalar on unknown architectures.
+/// first call via `cpufeatures`). On aarch64, NEON is always available. On
+/// wasm32, SIMD128 is used when the module is built with the `simd128` target
+/// feature, since an engine without it can't load such a module. Falls back
+/// to scalar on unknown architectures and on wasm32 without `simd128`.
 pub fn detect_backend() -> SimdBackend {
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     {
@@ -379,6 +429,11 @@ pub fn detect_backend() -> SimdBackend {
     #[cfg(target_arch = "aarch64")]
     {
         return SimdBackend::Neon;
+    }
+
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    {
+        return SimdBackend::Simd128;
     }
 
     #[allow(unreachable_code, reason = "fallback for architectures without SIMD")]
@@ -524,6 +579,35 @@ mod tests {
                     backend.name()
                 );
             }
+        }
+    }
+
+    /// Every backend's `convolve_sinc` matches the scalar one, which
+    /// interpolates in `f64`.
+    ///
+    /// The sinc resampler's kernels are 32 taps long. Here `dot(input, k1)` is
+    /// about 4.65 and `dot(input, k2)` about 2.69, so a backend that swapped
+    /// the two weights of the factor 0.25 would be off by about 1, far above
+    /// the relative tolerance of 1e-5.
+    #[test]
+    fn test_convolve_sinc_matches_scalar() {
+        let scalar = SimdBackend::Scalar;
+        let input: Vec<f32> = (0..32).map(|i| (i as f32) * 0.01).collect();
+        let k1: Vec<f32> = (0..32).map(|i| 1.0 - (i as f32) * 0.003).collect();
+        let k2: Vec<f32> = (0..32).map(|i| 0.5 + (i as f32) * 0.002).collect();
+        let factor = 0.25;
+
+        let expected = scalar.convolve_sinc(&input, &k1, &k2, factor);
+        for &backend in &available_backends() {
+            if backend == SimdBackend::Scalar {
+                continue;
+            }
+            let actual = backend.convolve_sinc(&input, &k1, &k2, factor);
+            assert!(
+                (expected - actual).abs() <= 1e-5 * expected.abs(),
+                "[{}] scalar={expected}, simd={actual}",
+                backend.name()
+            );
         }
     }
 
