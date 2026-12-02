@@ -562,6 +562,7 @@ mod tests {
             residual_echo_likelihood: Some(0.1),
             residual_echo_likelihood_recent_max: Some(0.5),
             delay_ms: Some(30),
+            delay_refined: Some(true),
         };
         let c_stats = WapStats::from_rust(&stats);
         assert!(c_stats.has_echo_return_loss);

@@ -9,7 +9,7 @@ use crate::block::Block;
 use crate::block_processor_metrics::BlockProcessorMetrics;
 use crate::common::{BLOCK_SIZE_MS, num_bands_for_rate, valid_full_band_rate};
 use crate::config::EchoCanceller3Config;
-use crate::delay_estimate::DelayEstimate;
+use crate::delay_estimate::{DelayEstimate, DelayEstimateQuality};
 use crate::echo_path_variability::{DelayAdjustment, EchoPathVariability};
 use crate::echo_remover::EchoRemover;
 use crate::render_delay_buffer::{BufferingEvent, RenderDelayBuffer};
@@ -41,6 +41,13 @@ pub struct BlockProcessorMetricsOutput {
     pub echo_return_loss_enhancement: f64,
     /// Instantaneous delay estimate in milliseconds.
     pub delay_ms: i32,
+    /// Whether [`delay_ms`](Self::delay_ms) comes from a refined delay
+    /// estimate, one whose lag the delay estimator found more than
+    /// `delay_selection_thresholds.converged` times among its recent lags.
+    ///
+    /// `false` while the delay comes from a coarse estimate, or from none, as
+    /// before the first estimate and after the delay controller reset.
+    pub delay_refined: bool,
 }
 
 impl BlockProcessor {
@@ -112,6 +119,9 @@ impl BlockProcessor {
             echo_return_loss: echo_metrics.echo_return_loss,
             echo_return_loss_enhancement: echo_metrics.echo_return_loss_enhancement,
             delay_ms: self.render_buffer.delay() as i32 * BLOCK_SIZE_MS as i32,
+            delay_refined: self
+                .estimated_delay
+                .is_some_and(|delay| delay.quality == DelayEstimateQuality::Refined),
         }
     }
 

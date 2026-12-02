@@ -787,6 +787,7 @@ impl AudioProcessingImpl {
             self.capture.stats.echo_return_loss_enhancement =
                 Some(metrics.echo_return_loss_enhancement);
             self.capture.stats.delay_ms = Some(metrics.delay_ms);
+            self.capture.stats.delay_refined = Some(metrics.delay_refined);
         }
 
         // Phase 11: Update recommended input volume.
@@ -1658,6 +1659,7 @@ mod tests {
         let stats = apm.get_statistics();
         assert!(stats.echo_return_loss.is_none());
         assert!(stats.delay_ms.is_none());
+        assert!(stats.delay_refined.is_none());
     }
 
     #[test]
