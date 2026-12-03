@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `AudioProcessingStats::delay_refined` says whether `delay_ms` comes from a refined delay estimate of AEC3, one that its delay estimator found more than `delay_selection_thresholds.converged` times, rather than from a coarse estimate or none. `BlockProcessorMetricsOutput::delay_refined` in `sonora-aec3` carries it. Code that builds `AudioProcessingStats` with a struct literal has to name the new field.
 - WebAssembly SIMD128: on wasm32 built with `-C target-feature=+simd128`, the `sonora-simd` kernels and AEC3's matched filter run SIMD128 code instead of scalar code. Echo cancellation at 48kHz in double talk is 2.3x faster in Safari on an iPhone 15 Pro and 2.6x faster in Chrome. Each kernel computes what its NEON counterpart computes, without fused multiply-add (relaxed SIMD is not used), so output on such builds differs from 0.3.0's by rounding, as NEON's differs from scalar. wasm32 without `simd128` is unchanged. New: `SimdBackend::Simd128`.
 
 ## 0.3.0

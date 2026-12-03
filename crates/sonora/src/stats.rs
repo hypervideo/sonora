@@ -36,4 +36,20 @@ pub struct AudioProcessingStats {
     /// [`AudioProcessing::statistics()`](crate::AudioProcessing::statistics),
     /// not an aggregated value.
     pub delay_ms: Option<i32>,
+    /// Whether [`delay_ms`](Self::delay_ms) comes from a refined delay
+    /// estimate of the AEC.
+    ///
+    /// AEC3's delay estimator reports an estimate as refined once one lag has
+    /// been its matched filters' best more than
+    /// `delay_selection_thresholds.converged` times, 20 by default, among its
+    /// last 250 lag estimates. Until then, it reports coarse estimates of lags
+    /// found more than `delay_selection_thresholds.initial` times, 5 by
+    /// default. Once it reported a refined estimate, it reports only refined
+    /// ones, until it restarts, as at the start of the capture and after a
+    /// render buffer overrun.
+    ///
+    /// `false` while the delay comes from a coarse estimate, or from none:
+    /// the default delay before the first estimate, and the delay from before
+    /// once AEC3 reset its delay estimation.
+    pub delay_refined: Option<bool>,
 }
