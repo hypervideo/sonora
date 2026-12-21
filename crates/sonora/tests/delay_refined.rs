@@ -1,6 +1,8 @@
 //! `AudioProcessingStats::delay_refined`: whether the AEC's delay comes from a
 //! refined estimate.
 
+#![cfg(feature = "aec3")]
+
 use sonora::config::EchoCanceller;
 use sonora::{AudioProcessing, Config, StreamConfig};
 

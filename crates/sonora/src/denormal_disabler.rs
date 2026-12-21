@@ -259,13 +259,18 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    #[cfg(feature = "aec3")]
     use std::collections::BTreeMap;
+    #[cfg(feature = "aec3")]
     use std::f32::consts::PI;
     use std::hint::black_box;
     use std::panic;
 
     use super::{DenormalDisabler, imp};
+    #[cfg(feature = "aec3")]
     use crate::config::EchoCanceller;
+    #[cfg(not(feature = "aec3"))]
+    use crate::config::HighPassFilter;
     use crate::{AudioProcessing, Config, StreamConfig};
 
     thread_local! {
@@ -405,9 +410,12 @@ mod tests {
         assert_ieee_default();
     }
 
-    fn ec_48k_mono() -> AudioProcessing {
+    fn apm_48k_mono() -> AudioProcessing {
         let config = Config {
+            #[cfg(feature = "aec3")]
             echo_canceller: Some(EchoCanceller::default()),
+            #[cfg(not(feature = "aec3"))]
+            high_pass_filter: Some(HighPassFilter::default()),
             ..Default::default()
         };
         let stream = StreamConfig::new(48_000, 1);
@@ -442,7 +450,7 @@ mod tests {
     #[test]
     fn process_calls_leave_caller_environment_unchanged() {
         assert_ieee_default();
-        let mut apm = ec_48k_mono();
+        let mut apm = apm_48k_mono();
         for_each_process_call(&mut apm, |call| {
             assert!(runtime_division_is_subnormal(), "{call} leaked FTZ");
             assert!(!subnormal_input_reads_as_zero(), "{call} leaked DAZ");
@@ -467,6 +475,7 @@ mod tests {
     /// state is `f64`, such as `echo_return_loss` in the stored statistics.
     /// That can only add counts: it can fail the guarded run, with the field
     /// named in the message, but cannot hide an `f32` subnormal.
+    #[cfg(feature = "aec3")]
     fn subnormals_by_field(apm: &AudioProcessing) -> BTreeMap<String, usize> {
         let dump = format!("{apm:#?}");
         let mut stack: Vec<Option<&str>> = Vec::new();
@@ -493,6 +502,7 @@ mod tests {
     }
 
     /// Deterministic speech-like source: LCG noise with a 4 Hz envelope.
+    #[cfg(feature = "aec3")]
     fn speech_like(frame: usize, n: usize, out: &mut [f32]) {
         let mut seed = (frame as u32).wrapping_mul(2_654_435_761).wrapping_add(1);
         for (i, s) in out.iter_mut().enumerate().take(n) {
@@ -505,19 +515,23 @@ mod tests {
     }
 
     /// Frames (10 ms) of 1 s speech-like render and echo.
+    #[cfg(feature = "aec3")]
     const SPEECH_END: usize = 100;
     /// Then exact-zero render (the reported case) with capture noise at about
     /// -75 dBFS RMS and -66 dBFS peak, until checkpoint A.
+    #[cfg(feature = "aec3")]
     const CHECKPOINT_A: usize = 300;
     /// Then exact-zero render and capture, until checkpoint B. The latest
     /// onset in the control (`y2_smoothed`, about frame 650) leaves a margin
     /// of 150 frames; keep one if either moves.
+    #[cfg(feature = "aec3")]
     const CHECKPOINT_B: usize = 800;
 
     /// Runs the issue #34 scenario through the f32 or i16 API and returns the
     /// subnormal state per field at checkpoints A and B.
+    #[cfg(feature = "aec3")]
     fn silent_render_scenario(use_i16: bool) -> [BTreeMap<String, usize>; 2] {
-        let mut apm = ec_48k_mono();
+        let mut apm = apm_48k_mono();
         let n = 480;
         let mut render = vec![0.0f32; n];
         let mut capture = vec![0.0f32; n];
@@ -564,6 +578,7 @@ mod tests {
     /// with the checkpoint by which each must hold a subnormal in the control
     /// run. The control proves the scenario still reaches every known source;
     /// without it, a scenario that stopped producing subnormals would pass.
+    #[cfg(feature = "aec3")]
     const SOURCES: &[(usize, &str)] = &[
         // Render side, reached in the reported case (onset about frame 110-140).
         (
@@ -610,6 +625,7 @@ mod tests {
     /// on subnormals: a microcode assist per operation on x86. With the guard
     /// in every `process_*` entry point, no subnormal may survive in any
     /// state. Deterministic, no timing, so it runs on real x86_64 in CI.
+    #[cfg(feature = "aec3")]
     #[test]
     fn silent_render_leaves_no_subnormal_state() {
         assert_ieee_default();

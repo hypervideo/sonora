@@ -10,7 +10,9 @@ use std::error;
 use std::fmt;
 
 use crate::audio_processing_impl::AudioProcessingImpl;
-use crate::config::{Config, EchoCanceller3Config, PlayoutAudioDeviceInfo, RuntimeSetting};
+#[cfg(feature = "aec3")]
+use crate::config::EchoCanceller3Config;
+use crate::config::{Config, PlayoutAudioDeviceInfo, RuntimeSetting};
 use crate::stats::AudioProcessingStats;
 use crate::stream_config::StreamConfig;
 /// Errors returned by audio processing operations.
@@ -292,6 +294,8 @@ fn handle_unsupported_formats_i16(
 ///
 /// # Example
 /// ```
+/// # #[cfg(all(feature = "aec3", feature = "ns"))]
+/// # {
 /// use sonora::{AudioProcessing, Config, StreamConfig};
 /// use sonora::config::{EchoCanceller, NoiseSuppression};
 ///
@@ -306,6 +310,7 @@ fn handle_unsupported_formats_i16(
 ///     .capture_config(StreamConfig::new(16000, 1))
 ///     .render_config(StreamConfig::new(16000, 1))
 ///     .build();
+/// # }
 /// ```
 #[derive(Debug)]
 pub struct AudioProcessingBuilder {
@@ -313,6 +318,7 @@ pub struct AudioProcessingBuilder {
     capture_config: StreamConfig,
     render_config: StreamConfig,
     echo_detector: bool,
+    #[cfg(feature = "aec3")]
     echo_canceller3_config: Option<EchoCanceller3Config>,
 }
 
@@ -323,6 +329,7 @@ impl Default for AudioProcessingBuilder {
             capture_config: DEFAULT_STREAM_CONFIG,
             render_config: DEFAULT_STREAM_CONFIG,
             echo_detector: false,
+            #[cfg(feature = "aec3")]
             echo_canceller3_config: None,
         }
     }
@@ -370,6 +377,9 @@ impl AudioProcessingBuilder {
     /// is validated (clamped to valid ranges) when the echo canceller is
     /// created. It applies to mono and multichannel render alike, as with
     /// C++ `EchoCanceller3Factory(config)`.
+    ///
+    /// Requires the `aec3` feature (enabled by default).
+    #[cfg(feature = "aec3")]
     pub fn echo_canceller3_config(mut self, config: EchoCanceller3Config) -> Self {
         self.echo_canceller3_config = Some(config);
         self
@@ -378,6 +388,7 @@ impl AudioProcessingBuilder {
     /// Build the [`AudioProcessing`] instance.
     pub fn build(self) -> AudioProcessing {
         let mut inner = AudioProcessingImpl::with_config(self.config);
+        #[cfg(feature = "aec3")]
         if let Some(config) = self.echo_canceller3_config {
             inner.set_echo_canceller3_config(config);
         }
@@ -758,10 +769,13 @@ impl Default for AudioProcessing {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{
-        AdaptiveDigital, EchoCanceller, GainController2, HighPassFilter, NoiseSuppression,
-        NoiseSuppressionLevel, Pipeline, PreAmplifier,
-    };
+    #[cfg(feature = "agc2")]
+    use crate::config::{AdaptiveDigital, GainController2};
+    #[cfg(feature = "aec3")]
+    use crate::config::{EchoCanceller, Pipeline};
+    use crate::config::{HighPassFilter, PreAmplifier};
+    #[cfg(feature = "ns")]
+    use crate::config::{NoiseSuppression, NoiseSuppressionLevel};
 
     const fn send<T: Send>() {}
     const _: () = send::<AudioProcessing>();
@@ -777,6 +791,7 @@ mod tests {
         assert_eq!(apm.recommended_stream_analog_level(), 255);
     }
 
+    #[cfg(all(feature = "aec3", feature = "ns"))]
     #[test]
     fn builder_with_config() {
         let config = Config {
@@ -1200,12 +1215,16 @@ mod tests {
         // Matches C++ test: AllProcessingDisabledByDefault.
         let apm = AudioProcessing::new();
         let config = apm.config();
+        #[cfg(feature = "aec3")]
         assert!(config.echo_canceller.is_none());
         assert!(config.high_pass_filter.is_none());
+        #[cfg(feature = "ns")]
         assert!(config.noise_suppression.is_none());
+        #[cfg(feature = "agc2")]
         assert!(config.gain_controller2.is_none());
     }
 
+    #[cfg(feature = "aec3")]
     #[test]
     fn echo_canceller_processes_multiple_frames() {
         let config = Config {
@@ -1234,6 +1253,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "ns")]
     #[test]
     fn noise_suppression_processes_multiple_frames() {
         let config = Config {
@@ -1258,6 +1278,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "agc2")]
     #[test]
     fn gain_controller2_processes_multiple_frames() {
         let config = Config {
@@ -1303,6 +1324,7 @@ mod tests {
         }
     }
 
+    #[cfg(all(feature = "aec3", feature = "agc2", feature = "ns"))]
     #[test]
     fn all_components_enabled_processes_multiple_frames() {
         let config = Config {
@@ -1340,6 +1362,7 @@ mod tests {
         }
     }
 
+    #[cfg(all(feature = "aec3", feature = "ns"))]
     #[test]
     fn config_change_mid_stream() {
         let mut apm = AudioProcessing::new();
@@ -1488,6 +1511,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "aec3")]
     #[test]
     fn stereo_processing_does_not_crash() {
         let config = Config {

@@ -72,6 +72,7 @@ impl CaptureLevelsAdjuster {
         self.update_pre_adjustment_gain();
     }
 
+    #[cfg(any(feature = "aec3", test))]
     pub(crate) fn get_pre_adjustment_gain(&self) -> f32 {
         self.pre_adjustment_gain
     }

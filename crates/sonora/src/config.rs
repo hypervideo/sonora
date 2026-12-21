@@ -13,9 +13,18 @@
 /// All components are disabled (`None`) by default. Setting a component to
 /// `Some(...)` enables it and triggers memory allocation and initialization.
 ///
+/// The `echo_canceller`, `noise_suppression`, and `gain_controller2` fields
+/// are gated behind the `aec3`, `ns`, and `agc2` Cargo features (all enabled
+/// by default). Callers that disable default features should initialize
+/// `Config` with `..Config::default()` and destructure with `..` so their code
+/// still compiles if another crate in the workspace enables additional
+/// features.
+///
 /// # Example
 ///
 /// ```
+/// # #[cfg(all(feature = "aec3", feature = "ns"))]
+/// # {
 /// use sonora::Config;
 /// use sonora::config::{EchoCanceller, NoiseSuppression, NoiseSuppressionLevel};
 ///
@@ -27,6 +36,7 @@
 ///     }),
 ///     ..Default::default()
 /// };
+/// # }
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct Config {
@@ -41,12 +51,21 @@ pub struct Config {
     /// High-pass filter settings. Set to `Some(...)` to enable.
     pub high_pass_filter: Option<HighPassFilter>,
     /// Echo canceller (AEC3) settings. Set to `Some(...)` to enable.
+    ///
+    /// Requires the `aec3` feature (enabled by default).
+    #[cfg(feature = "aec3")]
     pub echo_canceller: Option<EchoCanceller>,
     /// Noise suppression settings. Set to `Some(...)` to enable.
+    ///
+    /// Requires the `ns` feature (enabled by default).
+    #[cfg(feature = "ns")]
     pub noise_suppression: Option<NoiseSuppression>,
     /// Automatic Gain Controller 2 (AGC2) settings. Combines input volume
     /// control, adaptive digital gain, fixed digital gain, and a limiter.
     /// Set to `Some(...)` to enable.
+    ///
+    /// Requires the `agc2` feature (enabled by default).
+    #[cfg(feature = "agc2")]
     pub gain_controller2: Option<GainController2>,
 }
 
@@ -171,6 +190,9 @@ impl Default for HighPassFilter {
 }
 
 /// Echo canceller (AEC3) settings.
+///
+/// Requires the `aec3` feature (enabled by default).
+#[cfg(feature = "aec3")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EchoCanceller {
     /// Enforce the highpass filter to be on (default: true).
@@ -183,6 +205,7 @@ pub struct EchoCanceller {
     pub transparent_mode: TransparentModeType,
 }
 
+#[cfg(feature = "aec3")]
 impl Default for EchoCanceller {
     fn default() -> Self {
         Self {
@@ -192,12 +215,17 @@ impl Default for EchoCanceller {
     }
 }
 
+#[cfg(feature = "aec3")]
 pub use sonora_aec3::config::TransparentModeType;
 
 /// Full AEC3 tuning, for [`AudioProcessingBuilder::echo_canceller3_config`](crate::AudioProcessingBuilder::echo_canceller3_config).
+#[cfg(feature = "aec3")]
 pub use sonora_aec3::config::EchoCanceller3Config;
 
 /// Background noise suppression settings.
+///
+/// Requires the `ns` feature (enabled by default).
+#[cfg(feature = "ns")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoiseSuppression {
     /// Aggressiveness level for noise suppression (default: `Moderate`).
@@ -208,6 +236,9 @@ pub struct NoiseSuppression {
 }
 
 /// Noise suppression aggressiveness level.
+///
+/// Requires the `ns` feature (enabled by default).
+#[cfg(feature = "ns")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoiseSuppressionLevel {
     /// Low suppression (~6 dB).
@@ -220,6 +251,7 @@ pub enum NoiseSuppressionLevel {
     VeryHigh,
 }
 
+#[cfg(feature = "ns")]
 impl Default for NoiseSuppression {
     fn default() -> Self {
         Self {
@@ -234,6 +266,9 @@ impl Default for NoiseSuppression {
 /// AGC2 brings the captured audio signal to the desired level by combining
 /// three controllers (input volume, adaptive digital, and fixed digital)
 /// and a limiter.
+///
+/// Requires the `agc2` feature (enabled by default).
+#[cfg(feature = "agc2")]
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GainController2 {
     /// Enable the input volume controller. Adjusts the input volume applied
@@ -252,6 +287,9 @@ pub struct GainController2 {
 ///
 /// Adjusts and applies a digital gain after echo cancellation and after
 /// noise suppression.
+///
+/// Requires the `agc2` feature (enabled by default).
+#[cfg(feature = "agc2")]
 #[derive(Debug, Clone, PartialEq)]
 pub struct AdaptiveDigital {
     /// Headroom in dB (default: 5.0).
@@ -266,6 +304,7 @@ pub struct AdaptiveDigital {
     pub max_output_noise_level_dbfs: f32,
 }
 
+#[cfg(feature = "agc2")]
 impl Default for AdaptiveDigital {
     fn default() -> Self {
         Self {
@@ -282,6 +321,9 @@ impl Default for AdaptiveDigital {
 ///
 /// Applies a fixed digital gain after the adaptive digital controller
 /// and before the limiter.
+///
+/// Requires the `agc2` feature (enabled by default).
+#[cfg(feature = "agc2")]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FixedDigital {
     /// Fixed gain in dB (default: 0.0). Setting a value greater than zero

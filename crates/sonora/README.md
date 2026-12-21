@@ -37,6 +37,19 @@ let mut dest = vec![0.0f32; 480];
 apm.process_capture_f32(&[&src], &mut [&mut dest]).unwrap();
 ```
 
+## Cargo Features
+
+All DSP modules are enabled by default (`default = ["aec3", "agc2", "ns"]`). Disable default features to compile only the modules you need (for example, `default-features = false, features = ["aec3"]` omits `sonora-agc2` and `sonora-ns` from the binary):
+
+- `aec3` — Echo cancellation (AEC3, via `sonora-aec3`).
+- `agc2` — Automatic gain control (AGC2, via `sonora-agc2`).
+- `ns` — Noise suppression (via `sonora-ns`).
+- `examples` — Audio I/O dependencies for the `karaoke` and `recording` examples.
+
+High-pass filtering, level adjustment, resampling, and the residual echo detector are always available.
+
+The corresponding `Config` fields (`echo_canceller`, `gain_controller2`, `noise_suppression`), their config types, and `AudioProcessingBuilder::echo_canceller3_config` are gated behind those features. When building without default features, initialize `Config` with `..Config::default()` and destructure with `..` so code remains compatible under Cargo feature unification.
+
 See the [workspace README] for benchmarks, platform support, and the full crate listing.
 
 ## License

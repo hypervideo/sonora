@@ -19,12 +19,16 @@
 //! the output, so that a test cannot pass because the processing it covers was
 //! skipped.
 
+#![cfg(feature = "aec3")]
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use sonora::config::{
-    AdaptiveDigital, EchoCanceller, GainController2, MaxProcessingRate, NoiseSuppression, Pipeline,
-};
+#[cfg(feature = "ns")]
+use sonora::config::NoiseSuppression;
+#[cfg(feature = "agc2")]
+use sonora::config::{AdaptiveDigital, GainController2};
+use sonora::config::{EchoCanceller, MaxProcessingRate, Pipeline};
 use sonora::{AudioProcessing, Config, StreamConfig};
 
 thread_local! {
@@ -103,9 +107,11 @@ struct Scenario {
     /// delay while allocations are counted.
     delay_change: bool,
     /// Whether noise suppression runs after the echo canceller.
+    #[cfg(feature = "ns")]
     noise_suppression: bool,
     /// Whether AGC2's adaptive digital gain runs at the end of the capture
     /// path.
+    #[cfg(feature = "agc2")]
     gain_control: bool,
 }
 
@@ -120,7 +126,9 @@ impl Scenario {
             render_channels: 1,
             capture_output_used: true,
             delay_change: false,
+            #[cfg(feature = "ns")]
             noise_suppression: false,
+            #[cfg(feature = "agc2")]
             gain_control: false,
         }
     }
@@ -223,7 +231,9 @@ fn run(scenario: Scenario) -> Outcome {
     let mut apm = AudioProcessing::builder()
         .config(Config {
             echo_canceller: Some(EchoCanceller::default()),
+            #[cfg(feature = "ns")]
             noise_suppression: scenario.noise_suppression.then(NoiseSuppression::default),
+            #[cfg(feature = "agc2")]
             gain_controller2: scenario.gain_control.then(|| GainController2 {
                 adaptive_digital: Some(AdaptiveDigital::default()),
                 ..GainController2::default()
@@ -437,6 +447,7 @@ fn i16_44k_stereo() {
 
 /// Noise suppression runs in the same capture callback: here two
 /// suppressors, one per capture channel, each over two bands.
+#[cfg(feature = "ns")]
 #[test]
 fn f32_48k_stereo_noise_suppression() {
     let scenario = Scenario {
@@ -464,6 +475,7 @@ fn f32_48k_stereo_noise_suppression() {
 
 /// AGC2's adaptive digital gain runs in the same capture callback, once per
 /// capture channel.
+#[cfg(feature = "agc2")]
 #[test]
 fn f32_48k_stereo_gain_control() {
     let scenario = Scenario {

@@ -2,6 +2,8 @@
 //! reaches the echo canceller, also for stereo render, and the default path
 //! is unchanged.
 
+#![cfg(feature = "aec3")]
+
 use sonora::config::{EchoCanceller, EchoCanceller3Config};
 use sonora::{AudioProcessing, Config, StreamConfig};
 

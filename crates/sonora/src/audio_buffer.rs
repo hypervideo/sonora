@@ -33,7 +33,9 @@ pub(crate) struct AudioBuffer {
     output_num_frames: usize,
 
     num_channels: usize,
+    #[cfg(any(feature = "aec3", feature = "ns", test))]
     num_bands: usize,
+    #[cfg(any(feature = "aec3", test))]
     num_split_frames: usize,
 
     data: ChannelBuffer<f32>,
@@ -68,6 +70,7 @@ impl AudioBuffer {
         let buffer_num_frames = buffer_rate / 100;
         let output_num_frames = output_rate / 100;
         let num_bands = num_bands_from_frames_per_channel(buffer_num_frames);
+        #[cfg(any(feature = "aec3", test))]
         let num_split_frames = buffer_num_frames / num_bands;
 
         debug_assert!(input_num_frames > 0);
@@ -115,7 +118,9 @@ impl AudioBuffer {
             buffer_num_channels,
             output_num_frames,
             num_channels: buffer_num_channels,
+            #[cfg(any(feature = "aec3", feature = "ns", test))]
             num_bands,
+            #[cfg(any(feature = "aec3", test))]
             num_split_frames,
             data,
             split_data,
@@ -141,12 +146,14 @@ impl AudioBuffer {
     }
 
     /// Number of frames per frequency band.
+    #[cfg(any(feature = "aec3", test))]
     #[inline]
     pub(crate) fn num_frames_per_band(&self) -> usize {
         self.num_split_frames
     }
 
     /// Number of frequency bands.
+    #[cfg(any(feature = "aec3", feature = "ns", test))]
     #[inline]
     pub(crate) fn num_bands(&self) -> usize {
         self.num_bands
@@ -165,6 +172,7 @@ impl AudioBuffer {
     }
 
     /// Get split band data for a specific channel and band.
+    #[cfg(any(feature = "aec3", feature = "ns", test))]
     pub(crate) fn split_band(&self, channel: usize, band: usize) -> &[f32] {
         if let Some(ref split) = self.split_data {
             split.channel(band, channel)
@@ -195,6 +203,7 @@ impl AudioBuffer {
     }
 
     /// Set the number of visible channels.
+    #[cfg(feature = "aec3")]
     pub(crate) fn set_num_channels(&mut self, num_channels: usize) {
         debug_assert!(self.buffer_num_channels >= num_channels);
         self.num_channels = num_channels;
