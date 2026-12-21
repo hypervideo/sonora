@@ -10,14 +10,19 @@
 use crate::audio_buffer::AudioBuffer;
 use crate::audio_converter::AudioConverter;
 use crate::capture_levels_adjuster::CaptureLevelsAdjuster;
-use crate::config::{Config, DownmixMethod, NoiseSuppressionLevel, RuntimeSetting};
+#[cfg(feature = "ns")]
+use crate::config::NoiseSuppressionLevel;
+use crate::config::{Config, DownmixMethod, RuntimeSetting};
 use crate::denormal_disabler::DenormalDisabler;
+#[cfg(feature = "aec3")]
 use crate::echo_canceller3::EchoCanceller3;
+#[cfg(feature = "agc2")]
 use crate::gain_controller2::{
     Agc2AdaptiveDigitalConfig, Agc2Config, Agc2InputVolumeControllerConfig, FixedDigitalConfig,
     GainController2,
 };
 use crate::high_pass_filter::HighPassFilter;
+#[cfg(feature = "agc2")]
 use crate::input_volume_controller::InputVolumeControllerConfig;
 use crate::residual_echo_detector::ResidualEchoDetector;
 use crate::rms_level::RmsLevel;
@@ -25,8 +30,11 @@ use crate::stats::AudioProcessingStats;
 use crate::stream_config::StreamConfig;
 use crate::submodule_states::SubmoduleStates;
 use crate::swap_queue::SwapQueue;
+#[cfg(feature = "aec3")]
 use sonora_aec3::config::EchoCanceller3Config;
+#[cfg(feature = "ns")]
 use sonora_ns::config::{NsConfig, SuppressionLevel};
+#[cfg(feature = "ns")]
 use sonora_ns::noise_suppressor::NoiseSuppressor;
 use std::collections::VecDeque;
 
@@ -61,8 +69,11 @@ impl Default for ProcessingConfig {
 #[derive(Debug)]
 struct Submodules {
     high_pass_filter: Option<HighPassFilter>,
+    #[cfg(feature = "aec3")]
     echo_controller: Option<EchoCanceller3>,
+    #[cfg(feature = "ns")]
     noise_suppressors: Vec<NoiseSuppressor>,
+    #[cfg(feature = "agc2")]
     gain_controller2: Option<GainController2>,
     capture_levels_adjuster: Option<CaptureLevelsAdjuster>,
     echo_detector: Option<ResidualEchoDetector>,
@@ -74,15 +85,22 @@ struct CaptureState {
     capture_fullband_audio: Option<AudioBuffer>,
     capture_output_used: bool,
     capture_output_used_last_frame: bool,
+    #[cfg(feature = "aec3")]
     echo_path_gain_change: bool,
+    #[cfg(feature = "aec3")]
     prev_pre_adjustment_gain: f32,
+    #[cfg(feature = "aec3")]
     playout_volume: i32,
+    #[cfg(feature = "aec3")]
     prev_playout_volume: i32,
     stats: AudioProcessingStats,
     applied_input_volume: Option<i32>,
+    #[cfg(any(feature = "aec3", feature = "agc2"))]
     applied_input_volume_changed: bool,
     recommended_input_volume: Option<i32>,
+    #[cfg(feature = "aec3")]
     was_stream_delay_set: bool,
+    #[cfg(feature = "aec3")]
     stream_delay_ms: i32,
 }
 
@@ -93,15 +111,22 @@ impl Default for CaptureState {
             capture_fullband_audio: None,
             capture_output_used: true,
             capture_output_used_last_frame: true,
+            #[cfg(feature = "aec3")]
             echo_path_gain_change: false,
+            #[cfg(feature = "aec3")]
             prev_pre_adjustment_gain: -1.0,
+            #[cfg(feature = "aec3")]
             playout_volume: -1,
+            #[cfg(feature = "aec3")]
             prev_playout_volume: -1,
             stats: AudioProcessingStats::default(),
             applied_input_volume: None,
+            #[cfg(any(feature = "aec3", feature = "agc2"))]
             applied_input_volume_changed: false,
             recommended_input_volume: None,
+            #[cfg(feature = "aec3")]
             was_stream_delay_set: false,
+            #[cfg(feature = "aec3")]
             stream_delay_ms: 0,
         }
     }
@@ -167,6 +192,7 @@ pub(crate) struct AudioProcessingImpl {
     capture_output_rms: RmsLevel,
     capture_rms_interval_counter: usize,
     // AEC3 tuning given to the builder; the default configuration if `None`.
+    #[cfg(feature = "aec3")]
     echo_canceller3_config: Option<EchoCanceller3Config>,
 }
 
@@ -178,8 +204,11 @@ impl AudioProcessingImpl {
             submodule_states: SubmoduleStates::new(),
             submodules: Submodules {
                 high_pass_filter: None,
+                #[cfg(feature = "aec3")]
                 echo_controller: None,
+                #[cfg(feature = "ns")]
                 noise_suppressors: Vec::new(),
+                #[cfg(feature = "agc2")]
                 gain_controller2: None,
                 capture_levels_adjuster: None,
                 echo_detector: None,
@@ -196,6 +225,7 @@ impl AudioProcessingImpl {
             capture_input_rms: RmsLevel::new(),
             capture_output_rms: RmsLevel::new(),
             capture_rms_interval_counter: 0,
+            #[cfg(feature = "aec3")]
             echo_canceller3_config: None,
         };
         if !DenormalDisabler::is_supported() {
@@ -206,6 +236,7 @@ impl AudioProcessingImpl {
     }
 
     /// Sets the AEC3 configuration used when the echo canceller is created.
+    #[cfg(feature = "aec3")]
     pub(crate) fn set_echo_canceller3_config(&mut self, config: EchoCanceller3Config) {
         self.echo_canceller3_config = Some(config);
     }
@@ -230,11 +261,14 @@ impl AudioProcessingImpl {
 
     /// Applies a new configuration, selectively reinitializing submodules.
     pub(crate) fn apply_config(&mut self, config: Config) {
+        #[cfg(feature = "aec3")]
         let aec_config_changed =
             self.config.echo_canceller.is_some() != config.echo_canceller.is_some();
 
+        #[cfg(feature = "agc2")]
         let agc2_config_changed = self.config.gain_controller2 != config.gain_controller2;
 
+        #[cfg(feature = "ns")]
         let ns_config_changed = {
             let old_enabled = self.config.noise_suppression.is_some();
             let new_enabled = config.noise_suppression.is_some();
@@ -266,16 +300,19 @@ impl AudioProcessingImpl {
 
         self.config = config;
 
+        #[cfg(feature = "aec3")]
         if aec_config_changed {
             self.initialize_echo_controller();
         }
 
+        #[cfg(feature = "ns")]
         if ns_config_changed {
             self.initialize_noise_suppressor();
         }
 
         self.initialize_high_pass_filter(false);
 
+        #[cfg(feature = "agc2")]
         if agc2_config_changed {
             if !GainController2::validate(&self.agc2_config_from_api()) {
                 tracing::error!("Invalid GainController2 config; using default");
@@ -308,10 +345,13 @@ impl AudioProcessingImpl {
 
     /// Sets the applied input volume (e.g. from the OS mixer).
     pub(crate) fn set_applied_input_volume(&mut self, volume: i32) {
-        self.capture.applied_input_volume_changed = self
-            .capture
-            .applied_input_volume
-            .is_some_and(|prev| prev != volume);
+        #[cfg(any(feature = "aec3", feature = "agc2"))]
+        {
+            self.capture.applied_input_volume_changed = self
+                .capture
+                .applied_input_volume
+                .is_some_and(|prev| prev != volume);
+        }
         self.capture.applied_input_volume = Some(volume);
     }
 
@@ -327,8 +367,13 @@ impl AudioProcessingImpl {
 
     /// Sets the stream delay in ms (forwarded from the public API).
     pub(crate) fn set_stream_delay_ms(&mut self, delay_ms: i32) {
-        self.capture.was_stream_delay_set = true;
-        self.capture.stream_delay_ms = delay_ms;
+        #[cfg(feature = "aec3")]
+        {
+            self.capture.was_stream_delay_set = true;
+            self.capture.stream_delay_ms = delay_ms;
+        }
+        #[cfg(not(feature = "aec3"))]
+        let _ = delay_ms;
     }
 
     /// Processes a capture audio frame.
@@ -544,6 +589,7 @@ impl AudioProcessingImpl {
         }
 
         // Phase 2: Echo path gain change detection.
+        #[cfg(feature = "aec3")]
         if self.submodules.echo_controller.is_some() {
             self.capture.echo_path_gain_change = self.capture.applied_input_volume_changed;
 
@@ -562,11 +608,13 @@ impl AudioProcessingImpl {
         }
 
         // Phase 2b: Echo controller capture analysis.
+        #[cfg(feature = "aec3")]
         if let Some(ec) = &mut self.submodules.echo_controller {
             ec.analyze_capture(capture_buffer);
         }
 
         // Phase 2c: AGC2 input volume analysis.
+        #[cfg(feature = "agc2")]
         if let Some(gc2) = &mut self.submodules.gain_controller2
             && self
                 .config
@@ -593,10 +641,13 @@ impl AudioProcessingImpl {
         }
 
         // Phase 4: Down-mix to mono for echo controller.
-        let multi_channel_capture = self.config.pipeline.multi_channel_capture;
-        if self.submodules.echo_controller.is_some() && !multi_channel_capture {
-            let capture_buffer = self.capture.capture_audio.as_mut().unwrap();
-            capture_buffer.set_num_channels(1);
+        #[cfg(feature = "aec3")]
+        {
+            let multi_channel_capture = self.config.pipeline.multi_channel_capture;
+            if self.submodules.echo_controller.is_some() && !multi_channel_capture {
+                let capture_buffer = self.capture.capture_audio.as_mut().unwrap();
+                capture_buffer.set_num_channels(1);
+            }
         }
 
         // Phase 5: Split-band high-pass filter.
@@ -612,6 +663,7 @@ impl AudioProcessingImpl {
         }
 
         // Phase 6: Noise suppression analysis (before echo cancellation).
+        #[cfg(feature = "ns")]
         if !self
             .config
             .noise_suppression
@@ -629,6 +681,7 @@ impl AudioProcessingImpl {
         }
 
         // Phase 7: Echo control processing.
+        #[cfg(feature = "aec3")]
         if let Some(ec) = &mut self.submodules.echo_controller {
             if self.capture.was_stream_delay_set {
                 ec.set_audio_buffer_delay(self.capture.stream_delay_ms);
@@ -639,6 +692,7 @@ impl AudioProcessingImpl {
         }
 
         // Phase 7b: NS analysis on linear AEC output (if configured).
+        #[cfg(feature = "ns")]
         if self
             .config
             .noise_suppression
@@ -656,43 +710,46 @@ impl AudioProcessingImpl {
 
         // Phase 7c: Noise suppression processing.
         // Process band 0 for each channel (updates Wiener filter + computes upper band gain).
-        for (ch, ns) in self.submodules.noise_suppressors.iter_mut().enumerate() {
-            let capture_buffer = self.capture.capture_audio.as_mut().unwrap();
-            let band0 = capture_buffer.split_band_mut(ch, 0);
-            if let Ok(frame) = <&mut [f32; 160]>::try_from(band0) {
-                ns.process(frame);
+        #[cfg(feature = "ns")]
+        {
+            for (ch, ns) in self.submodules.noise_suppressors.iter_mut().enumerate() {
+                let capture_buffer = self.capture.capture_audio.as_mut().unwrap();
+                let band0 = capture_buffer.split_band_mut(ch, 0);
+                if let Ok(frame) = <&mut [f32; 160]>::try_from(band0) {
+                    ns.process(frame);
+                }
             }
-        }
 
-        // Process upper bands if multi-band (delay compensation + gain + clamp).
-        if !self.submodules.noise_suppressors.is_empty() {
-            let num_bands = self.capture.capture_audio.as_ref().unwrap().num_bands();
-            if num_bands > 1 {
-                // Aggregate upper band gain across channels (take minimum).
-                let upper_band_gain = self
-                    .submodules
-                    .noise_suppressors
-                    .iter()
-                    .map(|ns| ns.upper_band_gain())
-                    .fold(f32::MAX, f32::min);
+            // Process upper bands if multi-band (delay compensation + gain + clamp).
+            if !self.submodules.noise_suppressors.is_empty() {
+                let num_bands = self.capture.capture_audio.as_ref().unwrap().num_bands();
+                if num_bands > 1 {
+                    // Aggregate upper band gain across channels (take minimum).
+                    let upper_band_gain = self
+                        .submodules
+                        .noise_suppressors
+                        .iter()
+                        .map(|ns| ns.upper_band_gain())
+                        .fold(f32::MAX, f32::min);
 
-                for (ch, ns) in self.submodules.noise_suppressors.iter_mut().enumerate() {
-                    // Delay and apply gain to each upper band.
-                    for b in 1..num_bands {
-                        let capture_buffer = self.capture.capture_audio.as_mut().unwrap();
-                        let band_data = capture_buffer.split_band_mut(ch, b);
-                        if let Ok(frame) = <&mut [f32; 160]>::try_from(band_data) {
-                            ns.process_upper_band(frame, b - 1, upper_band_gain);
+                    for (ch, ns) in self.submodules.noise_suppressors.iter_mut().enumerate() {
+                        // Delay and apply gain to each upper band.
+                        for b in 1..num_bands {
+                            let capture_buffer = self.capture.capture_audio.as_mut().unwrap();
+                            let band_data = capture_buffer.split_band_mut(ch, b);
+                            if let Ok(frame) = <&mut [f32; 160]>::try_from(band_data) {
+                                ns.process_upper_band(frame, b - 1, upper_band_gain);
+                            }
                         }
-                    }
 
-                    // Clamp all bands (band 0 already clamped by process(),
-                    // but C++ clamps all bands after upper band processing).
-                    for b in 0..num_bands {
-                        let capture_buffer = self.capture.capture_audio.as_mut().unwrap();
-                        let band_data = capture_buffer.split_band_mut(ch, b);
-                        if let Ok(frame) = <&mut [f32; 160]>::try_from(band_data) {
-                            NoiseSuppressor::clamp_frame(frame);
+                        // Clamp all bands (band 0 already clamped by process(),
+                        // but C++ clamps all bands after upper band processing).
+                        for b in 0..num_bands {
+                            let capture_buffer = self.capture.capture_audio.as_mut().unwrap();
+                            let band_data = capture_buffer.split_band_mut(ch, b);
+                            if let Ok(frame) = <&mut [f32; 160]>::try_from(band_data) {
+                                NoiseSuppressor::clamp_frame(frame);
+                            }
                         }
                     }
                 }
@@ -713,11 +770,14 @@ impl AudioProcessingImpl {
         if self.capture.capture_output_used {
             // Copy to fullband buffer if needed.
             if let Some(fullband) = self.capture.capture_fullband_audio.as_mut() {
+                #[cfg(feature = "aec3")]
                 let ec_active = self
                     .submodules
                     .echo_controller
                     .as_ref()
                     .is_some_and(|ec| ec.active_processing());
+                #[cfg(not(feature = "aec3"))]
+                let ec_active = false;
                 if self
                     .submodule_states
                     .capture_multi_band_processing_active(ec_active)
@@ -744,15 +804,18 @@ impl AudioProcessingImpl {
             }
 
             // GainController2 processing.
-            let input_volume_changed = self.capture.applied_input_volume_changed;
-            let capture_buffer = self
-                .capture
-                .capture_fullband_audio
-                .as_mut()
-                .or(self.capture.capture_audio.as_mut())
-                .unwrap();
-            if let Some(gc2) = &mut self.submodules.gain_controller2 {
-                gc2.process(input_volume_changed, capture_buffer);
+            #[cfg(feature = "agc2")]
+            {
+                let input_volume_changed = self.capture.applied_input_volume_changed;
+                let capture_buffer = self
+                    .capture
+                    .capture_fullband_audio
+                    .as_mut()
+                    .or(self.capture.capture_audio.as_mut())
+                    .unwrap();
+                if let Some(gc2) = &mut self.submodules.gain_controller2 {
+                    gc2.process(input_volume_changed, capture_buffer);
+                }
             }
 
             // Output RMS metering (after GC2).
@@ -781,6 +844,7 @@ impl AudioProcessingImpl {
         }
 
         // Phase 10: Echo controller statistics.
+        #[cfg(feature = "aec3")]
         if let Some(ec) = &self.submodules.echo_controller {
             let metrics = ec.get_metrics();
             self.capture.stats.echo_return_loss = Some(metrics.echo_return_loss);
@@ -861,6 +925,7 @@ impl AudioProcessingImpl {
         }
 
         // Echo controller render analysis.
+        #[cfg(feature = "aec3")]
         if let Some(ec) = &mut self.submodules.echo_controller {
             let render_buffer = self.render.render_audio.as_ref().unwrap();
             ec.analyze_render(render_buffer);
@@ -948,21 +1013,31 @@ impl AudioProcessingImpl {
                     }
                 }
                 RuntimeSetting::CaptureFixedPostGain(value) => {
+                    #[cfg(feature = "agc2")]
                     if let Some(gc2) = &mut self.submodules.gain_controller2 {
                         if let Some(ref mut gc2_config) = self.config.gain_controller2 {
                             gc2_config.fixed_digital.gain_db = value;
                         }
                         gc2.set_fixed_gain_db(value);
                     }
+                    #[cfg(not(feature = "agc2"))]
+                    let _ = value;
                 }
                 RuntimeSetting::PlayoutVolumeChange(value) => {
-                    self.capture.playout_volume = value;
+                    #[cfg(feature = "aec3")]
+                    {
+                        self.capture.playout_volume = value;
+                    }
+                    #[cfg(not(feature = "aec3"))]
+                    let _ = value;
                 }
                 RuntimeSetting::CaptureOutputUsed(value) => {
                     self.capture.capture_output_used = value;
+                    #[cfg(feature = "aec3")]
                     if let Some(ec) = &mut self.submodules.echo_controller {
                         ec.set_capture_output_usage(value);
                     }
+                    #[cfg(feature = "agc2")]
                     if let Some(gc2) = &mut self.submodules.gain_controller2 {
                         gc2.set_capture_output_used(value);
                     }
@@ -1042,6 +1117,7 @@ impl AudioProcessingImpl {
             return;
         }
 
+        #[cfg(feature = "agc2")]
         if let Some(gc2) = &self.submodules.gain_controller2
             && self
                 .config
@@ -1072,6 +1148,7 @@ impl AudioProcessingImpl {
     }
 
     /// The number of reverse (render) channels.
+    #[cfg(feature = "aec3")]
     fn num_reverse_channels(&self) -> usize {
         self.formats.render_processing_format.num_channels() as usize
     }
@@ -1176,8 +1253,11 @@ impl AudioProcessingImpl {
         // Initialize all submodules.
         self.initialize_high_pass_filter(true);
         self.initialize_residual_echo_detector();
+        #[cfg(feature = "aec3")]
         self.initialize_echo_controller();
+        #[cfg(feature = "agc2")]
         self.initialize_gain_controller2();
+        #[cfg(feature = "ns")]
         self.initialize_noise_suppressor();
         self.initialize_capture_levels_adjuster();
     }
@@ -1256,24 +1336,41 @@ impl AudioProcessingImpl {
     }
 
     fn update_active_submodule_states(&mut self) -> bool {
+        #[cfg(feature = "aec3")]
         let need_echo_controller = self.config.echo_canceller.is_some();
+        #[cfg(not(feature = "aec3"))]
+        let need_echo_controller = false;
+
+        #[cfg(feature = "ns")]
+        let noise_suppressor_enabled = !self.submodules.noise_suppressors.is_empty();
+        #[cfg(not(feature = "ns"))]
+        let noise_suppressor_enabled = false;
+
+        #[cfg(feature = "agc2")]
+        let gain_controller2_enabled = self.config.gain_controller2.is_some();
+        #[cfg(not(feature = "agc2"))]
+        let gain_controller2_enabled = false;
+
         let gain_adjustment =
             self.config.pre_amplifier.is_some() || self.config.capture_level_adjustment.is_some();
         self.submodule_states.update(
             self.config.high_pass_filter.is_some(),
-            !self.submodules.noise_suppressors.is_empty(),
-            self.config.gain_controller2.is_some(),
+            noise_suppressor_enabled,
+            gain_controller2_enabled,
             gain_adjustment,
             need_echo_controller,
         )
     }
 
     fn initialize_high_pass_filter(&mut self, forced_reset: bool) {
+        #[cfg(feature = "aec3")]
         let hpf_needed_by_aec = self
             .config
             .echo_canceller
             .as_ref()
             .is_some_and(|ec| ec.enforce_high_pass_filtering);
+        #[cfg(not(feature = "aec3"))]
+        let hpf_needed_by_aec = false;
         if self.submodule_states.high_pass_filtering_required() || hpf_needed_by_aec {
             let use_full_band = self
                 .config
@@ -1308,6 +1405,7 @@ impl AudioProcessingImpl {
         }
     }
 
+    #[cfg(feature = "aec3")]
     fn initialize_echo_controller(&mut self) {
         self.submodules.echo_controller = None;
 
@@ -1349,6 +1447,7 @@ impl AudioProcessingImpl {
         ));
     }
 
+    #[cfg(feature = "ns")]
     fn initialize_noise_suppressor(&mut self) {
         self.submodules.noise_suppressors.clear();
 
@@ -1370,6 +1469,7 @@ impl AudioProcessingImpl {
         }
     }
 
+    #[cfg(feature = "agc2")]
     fn initialize_gain_controller2(&mut self) {
         if self.config.gain_controller2.is_none() {
             self.submodules.gain_controller2 = None;
@@ -1457,6 +1557,7 @@ impl AudioProcessingImpl {
     }
 
     /// Builds an `Agc2Config` from the public API config.
+    #[cfg(feature = "agc2")]
     fn agc2_config_from_api(&self) -> Agc2Config {
         match &self.config.gain_controller2 {
             Some(gc2) => Agc2Config {
@@ -1517,6 +1618,7 @@ fn set_downmix_method(buffer: &mut AudioBuffer, method: DownmixMethod) {
 }
 
 /// Map the public NS level to the internal suppression level.
+#[cfg(feature = "ns")]
 fn map_ns_level(level: NoiseSuppressionLevel) -> SuppressionLevel {
     match level {
         NoiseSuppressionLevel::Low => SuppressionLevel::K6dB,
@@ -1536,7 +1638,13 @@ fn sample_rate_supports_multi_band(sample_rate_hz: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{CaptureLevelAdjustment, EchoCanceller, GainController2, NoiseSuppression};
+    use crate::config::CaptureLevelAdjustment;
+    #[cfg(feature = "aec3")]
+    use crate::config::EchoCanceller;
+    #[cfg(feature = "agc2")]
+    use crate::config::GainController2;
+    #[cfg(feature = "ns")]
+    use crate::config::NoiseSuppression;
 
     #[test]
     fn suitable_process_rate_basic() {
@@ -1562,12 +1670,16 @@ mod tests {
     fn create_default() {
         let apm = AudioProcessingImpl::with_config(Config::default());
         assert!(apm.capture.capture_audio.is_some());
+        #[cfg(feature = "aec3")]
         assert!(apm.submodules.echo_controller.is_none());
+        #[cfg(feature = "ns")]
         assert!(apm.submodules.noise_suppressors.is_empty());
+        #[cfg(feature = "agc2")]
         assert!(apm.submodules.gain_controller2.is_none());
         assert!(apm.submodules.capture_levels_adjuster.is_none());
     }
 
+    #[cfg(feature = "aec3")]
     #[test]
     fn create_with_echo_canceller() {
         let config = Config {
@@ -1578,6 +1690,7 @@ mod tests {
         assert!(apm.submodules.echo_controller.is_some());
     }
 
+    #[cfg(feature = "ns")]
     #[test]
     fn create_with_noise_suppression() {
         let config = Config {
@@ -1588,6 +1701,7 @@ mod tests {
         assert_eq!(apm.submodules.noise_suppressors.len(), 1);
     }
 
+    #[cfg(feature = "agc2")]
     #[test]
     fn create_with_gain_controller2() {
         let config = Config {
@@ -1612,6 +1726,7 @@ mod tests {
         assert!(apm.submodules.capture_levels_adjuster.is_some());
     }
 
+    #[cfg(feature = "aec3")]
     #[test]
     fn apply_config_enables_echo_canceller() {
         let mut apm = AudioProcessingImpl::with_config(Config::default());
@@ -1625,6 +1740,7 @@ mod tests {
         assert!(apm.submodules.echo_controller.is_some());
     }
 
+    #[cfg(feature = "ns")]
     #[test]
     fn apply_config_disables_noise_suppression() {
         let config = Config {
@@ -1639,6 +1755,7 @@ mod tests {
         assert!(apm.submodules.noise_suppressors.is_empty());
     }
 
+    #[cfg(feature = "aec3")]
     #[test]
     fn high_pass_filter_enforced_by_aec() {
         let config = Config {

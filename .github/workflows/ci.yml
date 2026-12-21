@@ -31,6 +31,13 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo clippy -p sonora --all-targets --features examples -- -D warnings
+      - run: cargo clippy -p sonora --all-targets --no-default-features -- -D warnings
+      - run: cargo clippy -p sonora --all-targets --no-default-features --features aec3 -- -D warnings
+      - run: cargo clippy -p sonora --all-targets --no-default-features --features agc2 -- -D warnings
+      - run: cargo clippy -p sonora --all-targets --no-default-features --features ns -- -D warnings
+      - run: cargo clippy -p sonora --all-targets --no-default-features --features aec3,agc2 -- -D warnings
+      - run: cargo clippy -p sonora --all-targets --no-default-features --features aec3,ns -- -D warnings
+      - run: cargo clippy -p sonora --all-targets --no-default-features --features agc2,ns -- -D warnings
 
   test-linux:
     name: Test (Linux)
@@ -41,6 +48,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@nextest
       - run: cargo nextest run --workspace
+      - run: cargo nextest run -p sonora --no-default-features
+      - run: cargo nextest run -p sonora --no-default-features --features aec3
 
   test-macos:
     name: Test (macOS)
@@ -83,6 +92,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo doc --workspace --no-deps
+      - run: cargo doc -p sonora --no-deps --no-default-features
+      - run: cargo doc -p sonora --no-deps --no-default-features --features aec3
 
   # The tests run on wasm32-wasip1 under wasmtime, which preopens the checkout
   # for the tests that read resource files. They run with `simd128` only:
